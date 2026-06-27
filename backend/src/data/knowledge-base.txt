@@ -1,0 +1,42 @@
+# SmartSupport Knowledge Base
+
+## Refund Policy
+Standard tier customers may request a full refund within 14 days of purchase for any plan under $50.
+Premium and Enterprise customers have a 30-day satisfaction guarantee with prorated refunds.
+Billing disputes under $50 for standard accounts are auto-resolved without escalation.
+
+## Password Reset
+Users can reset passwords via the "Forgot Password" link on the login page.
+Reset links expire after 24 hours. If the link expired, request a new one.
+For SSO-enabled accounts, contact your organization admin — self-service reset is disabled.
+
+## Account Suspension
+Suspended accounts cannot access paid features until outstanding invoices are cleared.
+Support agents must verify payment status before reactivating suspended accounts.
+Do not escalate suspension appeals for accounts with fraud flags.
+
+## Enterprise SLA
+Enterprise customers receive 4-hour first-response SLA and dedicated account manager.
+Priority queue applies to all P1 incidents affecting production workloads.
+Escalation to Tier 3 engineering requires enterprise tier and confirmed production outage.
+
+## Billing & Invoices
+Invoices are generated on the 1st of each month. Payment is due within 15 days.
+Failed payments trigger 3 retry attempts over 7 days before account suspension.
+Customers can download invoices from Settings > Billing > Invoice History.
+
+## API Rate Limits
+Standard: 100 requests/minute. Premium: 1,000 requests/minute. Enterprise: custom limits.
+Rate limit exceeded errors (HTTP 429) resolve automatically after the window resets.
+Persistent 429 errors may indicate a misconfigured integration — check webhook retry logic.
+
+## Common Troubleshooting
+Clear browser cache and cookies for login issues.
+Verify API keys are not expired in Settings > Developer > API Keys.
+Check status page at status.smartsupport.io for known incidents.
+
+## Escalation Guidelines
+Auto-resolve: password resets, invoice downloads, rate limit explanations.
+Request info: vague bug reports without steps to reproduce or error logs.
+Escalate: production outages, data loss, security incidents, enterprise SLA breaches.
+Never escalate billing disputes under $50 for standard tier — apply refund policy instead.

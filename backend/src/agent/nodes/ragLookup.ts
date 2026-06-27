@@ -1,0 +1,26 @@
+import type { AgentState } from '../state.js';
+import { createLog } from '../state.js';
+import { searchKnowledgeBase } from '../../infrastructure/vectorStore.js';
+
+export async function ragLookupNode(state: AgentState): Promise<Partial<AgentState>> {
+  const start = Date.now();
+  const query = `${state.subject}. ${state.description}`;
+
+  const results = await searchKnowledgeBase(query, 3);
+  const ragContext = results.map((r) => r.content);
+
+  return {
+    ragContext,
+    logs: [
+      createLog('rag_lookup', `Retrieved ${results.length} knowledge base chunks`, {
+        query: state.subject,
+        chunks: results.map((r, i) => ({
+          index: i,
+          preview: r.content.slice(0, 120) + (r.content.length > 120 ? '…' : ''),
+          score: r.score,
+        })),
+        durationMs: Date.now() - start,
+      }),
+    ],
+  };
+}
