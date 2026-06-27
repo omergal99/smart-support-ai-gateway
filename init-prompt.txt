@@ -1,0 +1,90 @@
+הכלי הכי נכון והכי חזק למשימה הזו כיום הוא **Cursor (במצב Composer - קיצור הדרך `Ctrl + I` או `Cmd + I`)** או **Claude (מצב Projects)**.
+
+מכיוון שאתה רוצה לייצר מבנה תיקיות שלם (Full-Stack) עם המון קבצי קונפיגורציה (`Makefile`, `ESLint`, `CI/CD`), **Cursor Composer** הוא המנצח הבלתי מעורער, כי הוא יכול ליצור ולערוך מספר רב של קבצים בתוך תיקיית הפרויקט המקומית שלך בלחיצת כפתור אחת.
+
+מכיוון ש-LLMs מייצרים קוד ומבני פרויקטים ברמה הרבה יותר גבוהה כשההנחיות (הפרומפט) הן באנגלית, כתבתי לך **"מגה-פרומפט" (Master Prompt) מטורף באנגלית**.
+
+אתה רק צריך להעתיק את הגוש הבא, לפתוח תיקייה ריקה ב-Cursor, לפתוח את ה-Composer (`Ctrl+I`), להדביק וללחוץ Enter.
+
+---
+
+### 📋 ה-Master Prompt להעתקה (להדביק בכלי ה-AI)
+
+```text
+You are an expert Senior Full-Stack Cloud & AI Engineer. I need you to scaffold a complete, production-ready, full-stack project named "SmartSupport-AI Gateway". 
+
+The project must implement an AI agentic workflow using LangGraph.js, LangChain, and Langfuse for observability, with a clean frontend UI to present to recruiters.
+
+Please generate the entire workspace structure, including all necessary configuration and source files, so that it runs out of the box locally.
+
+### Tech Stack Requirements:
+- Backend: Node.js, TypeScript, Express or Fastify, LangGraph.js, LangChain, Langfuse SDK, Zod, Vitest/Jest.
+- Frontend: React (Vite), TypeScript, Tailwind CSS (Clean, minimalist dashboard UI).
+- Infrastructure: Docker Compose (for running Langfuse locally).
+- Tooling: Makefile, ESLint, Prettier, .gitignore, GitHub Actions CI/CD pipeline.
+
+### Architectural Core Concepts to Implement:
+1. LangGraph State Machine: A graph with 3 nodes: Enricher (calls a mock database tool), RAG Lookup (queries a local text file VectorStore), and Decision Node.
+2. Type-Safe Validation: Use Zod to enforce structured JSON output from the LLM.
+3. Resilience & Fallbacks: Implement a self-healing retry mechanism if JSON parsing fails, and a hardcoded deterministic guardrail (e.g., blocking escalation if a specific condition is met).
+4. Langfuse Integration: Trace the entire graph execution, capturing tokens, costs, and node transitions.
+
+### Requested File Structure:
+Please create the files in this structure:
+├── docker-compose.yml         # Starts local Langfuse (db + web UI)
+├── Makefile                   # Automation commands (setup, start, test, lint)
+├── README.md                  # Comprehensive documentation with a Mermaid.js diagram of the graph architecture and business ROI explanation
+├── .gitignore
+├── .eslintrc.json
+├── .prettierrc
+├── .github/
+│   └── workflows/
+│       └── ci.yml             # Lint, type-check, and test pipeline
+├── backend/
+│   ├── package.json
+│   ├── tsconfig.json
+│   ├── src/
+│   │   ├── app.ts             # Express server exposing a POST /api/tickets endpoint
+│   │   ├── agent/             # LangGraph workflow, nodes, and state definitions
+│   │   ├── tools/             # Mock DB lookup tools
+│   │   ├── data/              # Local text files for RAG context
+│   │   └── infrastructure/    # Langfuse initialization
+│   └── tests/                 # Integration/Unit tests for the agent graph
+└── frontend/
+    ├── package.json
+    ├── index.html
+    ├── src/                   # Vite + React + Tailwind dashboard to submit tickets and visually view the agent's step-by-step resolution logs
+
+```
+
+---
+
+## 🛠️ מה הפרומפט הזה יבנה לך בפועל? (ומדוע זה קריטי)
+
+כשה-AI יריץ את זה, הוא יבנה לך פרויקט מושלם להצגה:
+
+### 1. קובץ `Makefile` אוטומטי
+
+הוא ייצר לך פקודות קיצור דרך בטרמינל. כשתרצה להראות את זה או לעבוד על זה, תצטרך להריץ רק:
+
+* `make setup` – יתקין את כל ה-Dependencies בבנאקנד ובפרונטנד ויפעיל את ה-Docker של Langfuse.
+* `make start` – יריץ את השרת ואת ה-UI במקביל.
+* `make test` – יריץ את ה-Unit Tests של ה-Agents.
+
+### 2. קובץ `README.md` עם דיאגרמת Mermaid
+
+הפרומפט מחייב את ה-AI לכתוב מסמך README ברמת Enterprise. הוא יכלול קוד **Mermaid.js** שיוצג בגיטהאב כדיאגרמת זרימה ארכיטקטונית מרהיבה של ה-Agent Graph. מנהלי פיתוח מתים על זה כי זה מראה על סדר וחשיבה מערכתית.
+
+### 3. חלק ה-UI (צד הלקוח) בשביל הציון המנצח
+
+למרות שהליבה היא הבקאנד, ה-AI יבנה לך דשבורד פשוט ונקי (Tailwind).
+
+* בצד שמאל: טופס להזנת "טיקט תמיכה" (למשל: תלונה של לקוח).
+* בצד ימין: **Live Logs Screen** – ברגע שתלחץ "שלח", ה-UI יציג בצורה ויזואלית את השלבים שהסוכן עובר בזמן אמת (*"הסוכן מנתח את הפנייה..."*, *"הסוכן שולף מידע מדוקומנטציית RAG..."*, *"הסוכן מפעיל כלי בדיקה ב-DB..."*).
+* זה הכלי הכי חזק שלך מול מגייסים: במקום להראות להם קוד יבש, אתה פותח דפדפן ומראה להם מערכת AI חיה ועובדת.
+
+### 4. תשתית ה-CI/CD
+
+קובץ ה-`.github/workflows/ci.yml` שייווצר יבטיח שבכל פעם שתעשה `git push` לגיטהאב שלך, ירוץ תהליך אוטומטי שמוודא שהקוד לא שבור, הטיפוסים (TypeScript) תקינים, והטסטים עוברים. זה מסמן וי ענק על דרישות ה-Production וה-CI/CD של פיוניר וכל חברה מתקדמת אחרת.
+
+פתח תיקייה ב-**Cursor**, זרוק את זה ל-**Composer** (`Ctrl+I`), ותראה את הקסם קורה תוך כמה שניות. מומלץ לוודא שיש לך מפתח API של OpenAI/Anthropic זמין בקובץ `.env` שהמערכת תייצר לך כדי לבדוק את הריצה מיד.
