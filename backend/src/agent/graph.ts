@@ -70,3 +70,67 @@ export async function runAgent(options: RunAgentOptions): Promise<AgentState> {
 
   return result as AgentState;
 }
+
+export type StreamEvent =
+  | { type: 'node_start'; node: string; ticketId: string }
+  | { type: 'node_complete'; node: string; logs: AgentState['logs']; partial: Partial<AgentState> }
+  | { type: 'complete'; result: AgentState }
+  | { type: 'error'; message: string };
+
+export async function* runAgentStream(
+  options: RunAgentOptions,
+): AsyncGenerator<StreamEvent> {
+  const graph = getAgentGraph();
+
+  const initialState: Partial<AgentState> = {
+    ticketId: options.ticketId,
+    subject: options.subject,
+    description: options.description,
+    customerId: options.customerId,
+    enrichedData: null,
+    ragContext: [],
+    decision: null,
+    logs: [],
+    retryCount: 0,
+    guardrailApplied: false,
+    error: null,
+  };
+
+  const nodeOrder = ['enricher', 'rag_lookup', 'decider'];
+
+  try {
+    let accumulated: AgentState = { ...initialState } as AgentState;
+
+    for await (const update of await graph.stream(initialState, {
+      streamMode: 'updates',
+      callbacks: options.callbacks,
+    })) {
+      for (const node of nodeOrder) {
+        if (node in update) {
+          const partial = (update as Record<string, Partial<AgentState>>)[node]!;
+          yield { type: 'node_start', node, ticketId: options.ticketId };
+
+          accumulated = {
+            ...accumulated,
+            ...partial,
+            logs: [...accumulated.logs, ...(partial.logs ?? [])],
+          };
+
+          yield {
+            type: 'node_complete',
+            node,
+            logs: partial.logs ?? [],
+            partial,
+          };
+        }
+      }
+    }
+
+    yield { type: 'complete', result: accumulated };
+  } catch (err) {
+    yield {
+      type: 'error',
+      message: err instanceof Error ? err.message : 'Stream failed',
+    };
+  }
+}

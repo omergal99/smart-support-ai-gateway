@@ -3,6 +3,7 @@ import type { AgentState } from '../state.js';
 import { createLog } from '../state.js';
 import { parseDecisionOutput, type DecisionOutput } from '../schemas.js';
 import { applyGuardrails, logGuardrail } from '../guardrails.js';
+import { evaluatePolicies, summarizePolicyMatch } from '../policyEngine.js';
 import { getChatModel } from '../../infrastructure/llm.js';
 import { config } from '../../config.js';
 
@@ -21,7 +22,9 @@ Respond with ONLY valid JSON matching this schema:
 Actions:
 - resolve: issue can be handled with available information
 - escalate: requires human specialist or engineering
-- request_info: need more details from the customer`;
+- request_info: need more details from the customer
+
+IMPORTANT: If customer accountStatus is "suspended", do NOT auto-resolve access issues — request payment verification.`;
 
 function buildUserPrompt(state: AgentState, retryHint?: string): string {
   const customerInfo = state.enrichedData
@@ -57,12 +60,26 @@ async function invokeLLM(state: AgentState, retryHint?: string): Promise<string>
     : JSON.stringify(response.content);
 }
 
+async function getDraftDecision(
+  state: AgentState,
+  retryHint?: string,
+): Promise<{ decision: DecisionOutput; engine: 'openai' | 'policy-engine' }> {
+  if (!config.openai.apiKey) {
+    const decision = evaluatePolicies(state);
+    return { decision, engine: 'policy-engine' };
+  }
+
+  const rawResponse = await invokeLLM(state, retryHint);
+  const decision = parseDecisionOutput(rawResponse);
+  return { decision, engine: 'openai' };
+}
+
 export async function decisionNode(state: AgentState): Promise<Partial<AgentState>> {
   const start = Date.now();
   let retryCount = state.retryCount;
-  let rawResponse = '';
   let decision: DecisionOutput | null = null;
   let lastError: string | null = null;
+  let engine: 'openai' | 'policy-engine' = 'policy-engine';
   const nodeLogs = [];
 
   while (retryCount <= config.agent.maxJsonRetries && !decision) {
@@ -72,8 +89,9 @@ export async function decisionNode(state: AgentState): Promise<Partial<AgentStat
           ? `Previous response was invalid JSON (attempt ${retryCount}). Return ONLY valid JSON, no markdown fences.`
           : undefined;
 
-      rawResponse = await invokeLLM(state, retryHint);
-      decision = parseDecisionOutput(rawResponse);
+      const result = await getDraftDecision(state, retryHint);
+      decision = result.decision;
+      engine = result.engine;
 
       if (retryCount > 0) {
         nodeLogs.push(
@@ -89,7 +107,6 @@ export async function decisionNode(state: AgentState): Promise<Partial<AgentStat
       nodeLogs.push(
         createLog('decision', `JSON parse failed — retry ${retryCount}/${config.agent.maxJsonRetries}`, {
           error: lastError,
-          rawPreview: rawResponse.slice(0, 200),
         }),
       );
     }
@@ -104,11 +121,8 @@ export async function decisionNode(state: AgentState): Promise<Partial<AgentStat
         'We need a bit more information to assist you. Could you provide additional details about your issue?',
       category: 'fallback',
     };
-
     nodeLogs.push(
-      createLog('decision', 'Fallback decision applied after max retries', {
-        retryCount,
-      }),
+      createLog('decision', 'Fallback decision applied after max retries', { retryCount }),
     );
   }
 
@@ -116,17 +130,19 @@ export async function decisionNode(state: AgentState): Promise<Partial<AgentStat
   const finalDecision = guardrailResult.decision;
 
   nodeLogs.push(
-    createLog('decision', `Decision: ${finalDecision.action} (${Math.round(finalDecision.confidence * 100)}% confidence)`, {
+    createLog('decision', `Decision: ${finalDecision.action} (${Math.round(finalDecision.confidence * 100)}% confidence) via ${engine}`, {
       action: finalDecision.action,
       confidence: finalDecision.confidence,
       category: finalDecision.category,
+      engine,
+      policyMatch: summarizePolicyMatch(state, finalDecision),
       guardrailApplied: guardrailResult.applied,
       durationMs: Date.now() - start,
     }),
   );
 
   if (guardrailResult.applied) {
-    nodeLogs.push(...logGuardrail({ ...state, decision: finalDecision }, guardrailResult));
+    nodeLogs.push(...logGuardrail(state, guardrailResult));
   }
 
   return {

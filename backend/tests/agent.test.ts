@@ -63,6 +63,32 @@ describe('Agent Graph', () => {
 
     expect(result.decision?.action).toBe('escalate');
   });
+
+  it('routes suspended account access issues to payment verification', async () => {
+    const result = await runAgent({
+      ticketId: 'test-004',
+      subject: 'Cannot access my account',
+      description: 'My dashboard says account suspended. I need help getting back in.',
+      customerId: 'cust-003',
+    });
+
+    expect(result.enrichedData?.accountStatus).toBe('suspended');
+    expect(result.decision?.action).toBe('request_info');
+    expect(result.decision?.reasoning).toMatch(/suspended/i);
+    expect(result.decision?.suggestedResponse).toMatch(/invoice|billing|payment/i);
+  });
+
+  it('auto-resolves standard-tier low-value billing via policy engine', async () => {
+    const result = await runAgent({
+      ticketId: 'test-005',
+      subject: 'Refund for starter plan',
+      description: 'I was charged $29 and want a refund. Billing dispute.',
+      customerId: 'cust-002',
+    });
+
+    expect(result.decision?.action).toBe('resolve');
+    expect(result.decision?.reasoning).toMatch(/under \$50/i);
+  });
 });
 
 describe('Zod Schema Validation', () => {
@@ -134,6 +160,30 @@ describe('Guardrails', () => {
     expect(result.applied).toBe(true);
     expect(result.decision.action).toBe('resolve');
     expect(result.decision.reasoning).toContain('[GUARDRAIL]');
+  });
+
+  it('blocks auto-resolve for suspended account access issues', () => {
+    const suspendedState: AgentState = {
+      ...baseState,
+      subject: 'Cannot access my account',
+      description: 'My dashboard says account suspended.',
+      enrichedData: {
+        ...baseState.enrichedData!,
+        accountStatus: 'suspended',
+        name: 'Carol Chen',
+      },
+    };
+
+    const decision = {
+      action: 'resolve' as const,
+      confidence: 0.8,
+      reasoning: 'Generic KB match',
+      suggestedResponse: 'Clear your browser cache.',
+    };
+
+    const result = applyGuardrails(suspendedState, decision);
+    expect(result.applied).toBe(true);
+    expect(result.decision.action).toBe('request_info');
   });
 
   it('redirects escalation for suspended accounts', () => {
