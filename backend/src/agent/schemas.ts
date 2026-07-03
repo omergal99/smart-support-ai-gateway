@@ -35,6 +35,9 @@ export const TicketResponseSchema = z.object({
   logs: z.array(ExecutionLogSchema),
   guardrailApplied: z.boolean(),
   traceId: z.string().optional(),
+  traceUrl: z.string().optional(),
+  sessionUrl: z.string().optional(),
+  langfuseTracesListUrl: z.string().optional(),
   enrichedData: z.record(z.unknown()).optional(),
   ragContext: z.array(z.string()).optional(),
 });

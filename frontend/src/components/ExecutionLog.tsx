@@ -4,11 +4,11 @@ import { NodeBadge, StatusBadge } from './StatusBadge';
 interface ExecutionLogProps {
   result: TicketResponse | null;
   error: string | null;
-  langfuseUrl?: string;
+  langfuseProjectName?: string;
   isStreaming?: boolean;
 }
 
-export function ExecutionLogPanel({ result, error, langfuseUrl, isStreaming }: ExecutionLogProps) {
+export function ExecutionLogPanel({ result, error, langfuseProjectName, isStreaming }: ExecutionLogProps) {
   if (error) {
     return (
       <div className="card p-6">
@@ -74,16 +74,32 @@ export function ExecutionLogPanel({ result, error, langfuseUrl, isStreaming }: E
           </div>
         )}
 
-        {result.traceId && langfuseUrl && (
-          <a
-            href={`${langfuseUrl}/trace/${result.traceId}`}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="mt-4 inline-flex items-center gap-1 text-xs font-medium text-brand-600 hover:text-brand-700"
-          >
-            View trace in Langfuse ↗
-            <span className="font-mono text-slate-400">({result.traceId.slice(0, 8)}…)</span>
-          </a>
+        {result.sessionUrl && (
+          <div className="mt-4 space-y-2">
+            <a
+              href={result.sessionUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 rounded-lg bg-brand-50 px-3 py-2 text-xs font-medium text-brand-700 ring-1 ring-brand-200 hover:bg-brand-100"
+            >
+              Open session in Langfuse ↗
+              <span className="font-mono text-brand-500/70">({result.ticketId.slice(0, 8)}…)</span>
+            </a>
+            {result.traceUrl && (
+              <a
+                href={result.traceUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="ml-2 inline-flex items-center gap-1 text-xs text-slate-500 hover:text-brand-600"
+              >
+                or view trace directly
+              </a>
+            )}
+            <p className="text-[10px] text-slate-400">
+              Traces appear in project <strong>{langfuseProjectName ?? 'ai-gateway'}</strong>.
+              Login: admin@smartsupport.local (see README)
+            </p>
+          </div>
         )}
       </div>
 

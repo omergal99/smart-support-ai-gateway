@@ -116,6 +116,9 @@ export function getChatModel(): BaseChatModel {
       modelName: config.openai.model,
       temperature: 0.2,
       openAIApiKey: config.openai.apiKey,
+      ...(config.openai.baseUrl
+        ? { configuration: { baseURL: config.openai.baseUrl } }
+        : {}),
     });
   } else {
     chatModel = new MockChatModel();

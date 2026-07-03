@@ -27,6 +27,9 @@ export interface TicketResponse {
   logs: ExecutionLog[];
   guardrailApplied: boolean;
   traceId?: string;
+  traceUrl?: string;
+  sessionUrl?: string;
+  langfuseTracesListUrl?: string;
   enrichedData?: Record<string, unknown>;
   ragContext?: string[];
   error?: string;
@@ -37,6 +40,11 @@ export interface HealthResponse {
   service: string;
   langfuse: boolean;
   llm: string;
+  langfuseUrl?: string;
+  langfuseProjectId?: string;
+  langfuseProjectName?: string;
+  langfuseTracesListUrl?: string;
+  langfuseLoginHint?: string;
 }
 
 export interface SampleTicket {

@@ -1,10 +1,10 @@
 interface HeaderProps {
   llmMode?: string;
   langfuseEnabled?: boolean;
-  langfuseUrl?: string;
+  langfuseTracesListUrl?: string;
 }
 
-export function Header({ llmMode, langfuseEnabled, langfuseUrl }: HeaderProps) {
+export function Header({ llmMode, langfuseEnabled, langfuseTracesListUrl }: HeaderProps) {
   const engineLabel =
     llmMode === 'openai' ? 'OpenAI GPT' : llmMode === 'policy-engine' ? 'Policy Engine' : llmMode;
 
@@ -29,9 +29,9 @@ export function Header({ llmMode, langfuseEnabled, langfuseUrl }: HeaderProps) {
               {engineLabel}
             </span>
           )}
-          {langfuseEnabled && langfuseUrl ? (
+          {langfuseEnabled && langfuseTracesListUrl ? (
             <a
-              href={langfuseUrl}
+              href={langfuseTracesListUrl}
               target="_blank"
               rel="noopener noreferrer"
               className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-xs font-medium text-emerald-700 ring-1 ring-emerald-200 hover:bg-emerald-100"

@@ -2,24 +2,33 @@ import express from 'express';
 import cors from 'cors';
 import { v4 as uuidv4 } from 'uuid';
 import { fileURLToPath } from 'node:url';
-import { config } from './config.js';
+import { config, getLlmMode } from './config.js';
 import { TicketInputSchema } from './agent/schemas.js';
 import { runAgent, runAgentStream } from './agent/graph.js';
 import { listMockCustomerIds } from './tools/mockDatabase.js';
 import {
+  buildLangfuseUrls,
   createLangfuseHandler,
-  createTrace,
   flushLangfuse,
   getTraceIdFromHandler,
 } from './infrastructure/langfuse.js';
 
-function buildResponse(result: Awaited<ReturnType<typeof runAgent>>, ticketId: string, traceId?: string) {
+function buildResponse(
+  result: Awaited<ReturnType<typeof runAgent>>,
+  ticketId: string,
+  traceId?: string,
+) {
+  const urls = buildLangfuseUrls({ traceId, sessionId: ticketId });
+
   return {
     ticketId,
     decision: result.decision!,
     logs: result.logs,
     guardrailApplied: result.guardrailApplied,
     traceId,
+    traceUrl: urls.traceUrl,
+    sessionUrl: urls.sessionUrl,
+    langfuseTracesListUrl: urls.tracesListUrl,
     enrichedData: result.enrichedData ?? undefined,
     ragContext: result.ragContext,
   };
@@ -32,12 +41,19 @@ export function createApp() {
   app.use(express.json());
 
   app.get('/health', (_req, res) => {
+    const urls = buildLangfuseUrls({});
     res.json({
       status: 'ok',
       service: 'smartsupport-ai-gateway',
       langfuse: config.langfuse.enabled,
-      llm: config.openai.apiKey ? 'openai' : 'policy-engine',
+      llm: getLlmMode(),
       langfuseUrl: config.langfuse.baseUrl,
+      langfuseProjectId: config.langfuse.projectId,
+      langfuseProjectName: config.langfuse.projectName,
+      langfuseTracesListUrl: urls.tracesListUrl,
+      langfuseLoginHint: config.langfuse.enabled
+        ? `Login at ${config.langfuse.baseUrl} → project "${config.langfuse.projectName}" (${config.langfuse.projectId})`
+        : undefined,
     });
   });
 
@@ -60,13 +76,6 @@ export function createApp() {
     res.setHeader('Connection', 'keep-alive');
     res.flushHeaders();
 
-    const trace = createTrace({
-      name: 'ticket-resolution',
-      sessionId: ticketId,
-      userId: customerId,
-      input: { subject, description, customerId },
-    });
-
     const langfuseHandler = createLangfuseHandler({
       sessionId: ticketId,
       userId: customerId,
@@ -88,15 +97,13 @@ export function createApp() {
         callbacks: langfuseHandler ? [langfuseHandler] : undefined,
       })) {
         if (event.type === 'complete') {
-          const traceId = trace?.id ?? getTraceIdFromHandler(langfuseHandler);
+          await flushLangfuse();
+          const traceId = getTraceIdFromHandler(langfuseHandler);
 
           if (event.result.error && !event.result.decision) {
-            trace?.update({ output: { error: event.result.error } });
             send('error', { ticketId, error: event.result.error, logs: event.result.logs });
           } else {
-            const response = buildResponse(event.result, ticketId, traceId);
-            trace?.update({ output: response });
-            send('complete', response);
+            send('complete', buildResponse(event.result, ticketId, traceId));
           }
         } else {
           send(event.type, event);
@@ -125,22 +132,10 @@ export function createApp() {
     const ticketId = uuidv4();
     const { subject, description, customerId } = parsed.data;
 
-    const trace = createTrace({
-      name: 'ticket-resolution',
-      sessionId: ticketId,
-      userId: customerId,
-      input: { subject, description, customerId },
-    });
-
     const langfuseHandler = createLangfuseHandler({
       sessionId: ticketId,
       userId: customerId,
       traceName: 'ticket-resolution',
-    });
-
-    const span = trace?.span({
-      name: 'langgraph-execution',
-      input: { subject, description, customerId },
     });
 
     try {
@@ -152,30 +147,23 @@ export function createApp() {
         callbacks: langfuseHandler ? [langfuseHandler] : undefined,
       });
 
-      const traceId = trace?.id ?? getTraceIdFromHandler(langfuseHandler);
+      await flushLangfuse();
+      const traceId = getTraceIdFromHandler(langfuseHandler);
 
       if (result.error && !result.decision) {
-        span?.end({ level: 'ERROR', output: { error: result.error } });
-        trace?.update({ output: { error: result.error } });
         res.status(422).json({
           ticketId,
           error: result.error,
           logs: result.logs,
           traceId,
+          ...buildLangfuseUrls({ traceId, sessionId: ticketId }),
         });
         return;
       }
 
-      const response = buildResponse(result, ticketId, traceId);
-
-      span?.end({ output: response });
-      trace?.update({ output: response });
-
-      res.json(response);
+      res.json(buildResponse(result, ticketId, traceId));
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Internal server error';
-      span?.end({ level: 'ERROR', output: { error: message } });
-      trace?.update({ output: { error: message } });
       res.status(500).json({ error: message, ticketId });
     } finally {
       await flushLangfuse();
@@ -189,7 +177,9 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const app = createApp();
   app.listen(config.port, () => {
     console.log(`SmartSupport-AI Gateway running on http://localhost:${config.port}`);
-    console.log(`  Decision engine: ${config.openai.apiKey ? 'OpenAI' : 'Policy Engine (local)'}`);
-    console.log(`  Langfuse: ${config.langfuse.enabled ? config.langfuse.baseUrl : 'disabled'}`);
+    console.log(`  Decision engine: ${getLlmMode()}`);
+    console.log(
+      `  Langfuse: ${config.langfuse.enabled ? `${config.langfuse.baseUrl} → project ${config.langfuse.projectName}` : 'disabled'}`,
+    );
   });
 }

@@ -14,11 +14,25 @@ export default function App() {
   const [activeNode, setActiveNode] = useState<string | null>(null);
   const [completedNodes, setCompletedNodes] = useState<string[]>([]);
   const [customers, setCustomers] = useState<string[]>(['cust-001', 'cust-002', 'cust-003', 'cust-004']);
-  const [health, setHealth] = useState<{ llm: string; langfuse: boolean; langfuseUrl?: string } | null>(null);
+  const [health, setHealth] = useState<{
+    llm: string;
+    langfuse: boolean;
+    langfuseUrl?: string;
+    langfuseProjectName?: string;
+    langfuseTracesListUrl?: string;
+  } | null>(null);
 
   useEffect(() => {
     fetchHealth()
-      .then((h) => setHealth({ llm: h.llm, langfuse: h.langfuse, langfuseUrl: h.langfuseUrl }))
+      .then((h) =>
+        setHealth({
+          llm: h.llm,
+          langfuse: h.langfuse,
+          langfuseUrl: h.langfuseUrl,
+          langfuseProjectName: h.langfuseProjectName,
+          langfuseTracesListUrl: h.langfuseTracesListUrl,
+        }),
+      )
       .catch(() => setHealth(null));
 
     fetchCustomers()
@@ -80,7 +94,7 @@ export default function App() {
       <Header
         llmMode={health?.llm}
         langfuseEnabled={health?.langfuse}
-        langfuseUrl={health?.langfuseUrl}
+        langfuseTracesListUrl={health?.langfuseTracesListUrl}
       />
 
       <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
@@ -106,7 +120,7 @@ export default function App() {
             <ExecutionLogPanel
               result={displayResult}
               error={error}
-              langfuseUrl={health?.langfuseUrl}
+              langfuseProjectName={health?.langfuseProjectName}
               isStreaming={loading}
             />
           </div>

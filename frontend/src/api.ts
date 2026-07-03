@@ -1,4 +1,4 @@
-import type { TicketRequest, TicketResponse } from './types';
+import type { HealthResponse, TicketRequest, TicketResponse } from './types';
 
 const API_BASE = '';
 
@@ -88,16 +88,10 @@ export async function submitTicketStream(
   return finalResult;
 }
 
-export async function fetchHealth(): Promise<{
-  status: string;
-  service: string;
-  langfuse: boolean;
-  llm: string;
-  langfuseUrl?: string;
-}> {
+export async function fetchHealth(): Promise<HealthResponse> {
   const res = await fetch(`${API_BASE}/health`);
   if (!res.ok) throw new Error('Health check failed');
-  return res.json();
+  return res.json() as Promise<HealthResponse>;
 }
 
 export async function fetchCustomers(): Promise<string[]> {

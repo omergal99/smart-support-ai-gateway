@@ -2,6 +2,10 @@
 
 A production-ready, full-stack AI support ticket resolution system powered by **LangGraph.js**, **LangChain**, and **Langfuse** observability. Built to demonstrate agentic workflow design, type-safe LLM outputs, resilience patterns, and clean full-stack engineering to recruiters.
 
+## Images UI locally
+![screenshot](./docs/images/langfuse-session.png)
+![screenshot](./docs/images/smart-support-ai-gateway.png)
+
 ## Architecture
 
 ```mermaid
